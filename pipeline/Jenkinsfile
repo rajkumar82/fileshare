@@ -1,0 +1,28 @@
+// Publishes fileshare to Cloud Run. Run it by hand from the local Jenkins (see pipeline/README.md).
+pipeline {
+  agent any
+  options {
+    skipDefaultCheckout()
+    disableConcurrentBuilds()
+    timestamps()
+    timeout(time: 30, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        deleteDir()   // a clean folder every time: nothing left over from an earlier build gets used
+        checkout scm
+      }
+    }
+    stage('Install') { steps { bat 'call npm ci' } }
+    stage('Test') { steps { bat 'node pipeline/smoke.js' } }
+    stage('Deploy') {
+      steps {
+        // Environment variables, service account and public access stay as they are on the service.
+        bat 'call gcloud run deploy fileshare --source . --project=nocode-512210 --region=asia-south1 --quiet'
+      }
+    }
+    stage('Verify') { steps { bat 'node pipeline/verify.js https://fileshare.nocod.dev' } }
+  }
+}
